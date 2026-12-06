@@ -10,6 +10,8 @@ import { useAuth } from "../auth";
 import { useResource } from "../hooks";
 import { usePush } from "../push";
 import { useOpenNotification } from "../notifications";
+import { removeCart, removeSellerDraft, secure } from "../storage";
+import { sellerDraftScope } from "../domain/shop-draft";
 import {
   Button,
   Card,
@@ -391,12 +393,23 @@ export function DeleteAccount() {
                 style: "destructive",
                 onPress: () => {
                   setBusy(true);
+                  const deletedViewer = auth.viewer;
                   auth.api
                     .request("me", "DELETE", {
                       confirmation,
                       password: password || undefined,
                     })
-                    .then(() => auth.logout().catch(() => {}))
+                    .then(async () => {
+                      if (deletedViewer) {
+                        await Promise.allSettled([
+                          removeCart("cart." + deletedViewer.id + "." + deletedViewer.condominium_id),
+                          removeSellerDraft(sellerDraftScope(deletedViewer.id, deletedViewer.condominium_id, null)),
+                          secure.remove("push_device_opt_out_v1." + deletedViewer.id),
+                          secure.remove("push_onboarding_choice_v2." + deletedViewer.id),
+                        ]);
+                      }
+                      await auth.logout().catch(() => {});
+                    })
                     .catch((e) => setError(e.message))
                     .finally(() => setBusy(false));
                 },
@@ -506,9 +519,7 @@ export function Inbox() {
         void api.request("push/inbox","DELETE")
           .then(async()=>{
             await queryClient.resetQueries({queryKey:key,exact:true});
-            await queryClient.invalidateQueries({predicate:q=>
-              typeof q.queryKey[2]==="string"&&q.queryKey[2].startsWith("push/summary")
-            });
+            await queryClient.invalidateQueries({queryKey:["push/summary"]});
           })
           .catch(alertError)
           .finally(()=>setClearing(false));
@@ -577,7 +588,7 @@ export function NoticeDetail() {
     void api.request("push/inbox/" + id, "PATCH")
       .then(async()=>{
         await Promise.all([
-          queryClient.invalidateQueries({predicate:q=>typeof q.queryKey[2]==="string"&&q.queryKey[2].startsWith("push/summary")}),
+          queryClient.invalidateQueries({queryKey:["push/summary"]}),
           queryClient.invalidateQueries({predicate:q=>
             typeof q.queryKey[2]==="string"&&q.queryKey[2].startsWith("push/inbox?")
           }),

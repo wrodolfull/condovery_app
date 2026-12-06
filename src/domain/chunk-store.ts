@@ -65,5 +65,17 @@ export function createChunkStore(storage: KeyValueStore) {
         return null;
       }
     },
+    remove: (key: string) => {
+      writes = writes
+        .catch(() => {})
+        .then(async () => {
+          const old = await manifest(key);
+          await storage.remove(key + ".manifest");
+          if (old)
+            for (let i = 0; i < old.parts; i++)
+              await storage.remove(key + "." + old.version + "." + i);
+        });
+      return writes;
+    },
   };
 }

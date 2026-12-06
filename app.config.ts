@@ -56,7 +56,9 @@ const config: ExpoConfig = {
 
   extra: {
     eas: {
-      projectId: "6f11fe6b-f0ab-4757-99f0-30396e9c9edc",
+      projectId:
+        process.env.EXPO_PUBLIC_EAS_PROJECT_ID ||
+        "6f11fe6b-f0ab-4757-99f0-30396e9c9edc",
     },
   },
 

@@ -228,18 +228,20 @@ export function Giveaways() {
             current.contact_whatsapp && (
               <Button
                 title="Falar com o vizinho"
-                onPress={() =>
+                onPress={() => {
+                  const digits = current.contact_whatsapp!.replace(/\D/g, "");
+                  const normalized = digits.length >= 10 && digits.length <= 11 ? "55" + digits : digits;
                   void openWhatsApp(
                     "https://wa.me/" +
-                      current.contact_whatsapp!.replace(/\D/g, "") +
+                      normalized +
                       "?text=" +
                       encodeURIComponent(
                         'Olá! Vi seu desapego "' +
                           current.title +
                           '" no Elevadoor. Ainda está disponível?',
                       ),
-                  ).catch(alertError)
-                }
+                  ).catch(alertError);
+                }}
               />
             )}
           <Button

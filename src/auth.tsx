@@ -13,6 +13,7 @@ import Constants from "expo-constants";
 import { ApiClient, ApiError, backendOrigin } from "./api";
 import {expirationBelongsToCurrentLogin} from "./domain/session-expiry";
 import { secure } from "./storage";
+import { clearPrivateMediaCache } from "./private-media";
 import type { Viewer } from "./types";
 type Signup = { signup_token: string; email: string; name: string };
 export type GoogleResult = "login" | "signup" | "cancelled";
@@ -32,6 +33,7 @@ type Auth = {
 };
 const Context = createContext<Auth | null>(null);
 WebBrowser.maybeCompleteAuthSession();
+
 let origin = "";
 try {
   origin = backendOrigin(process.env.EXPO_PUBLIC_API_URL ?? "", __DEV__);
@@ -46,6 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const completedGoogle = useRef<{ key: string; outcome: "login" | "signup" } | null>(null);
   const activeToken=useRef<string|null>(token);
   const clear = useCallback(async () => {
+    clearPrivateMediaCache();
     activeToken.current=null;
     completedGoogle.current=null;
     setToken(null);
@@ -258,8 +261,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             { challenge, state },
             true,
           );
+          let authUrl: URL;
+          try {
+            authUrl = new URL(r.url);
+          } catch {
+            await secure.remove("oauth");
+            throw new Error("Endereço de autenticação inválido.");
+          }
+          if (!origin || authUrl.origin !== origin) {
+            await secure.remove("oauth");
+            throw new Error("Endereço de autenticação inválido.");
+          }
           const result = await WebBrowser.openAuthSessionAsync(
-            r.url,
+            authUrl.toString(),
             "condovery://auth/callback",
           );
           if (result.type === "success") return completeGoogle(result.url);

@@ -382,7 +382,7 @@ export function Picture({
   const [resolved, setResolved] = useState<{ key: string; uri: string | null } | null>(null);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   useEffect(() => {
-    if (Platform.OS === "web" || !sourceUri || !token) return;
+    if (!sourceUri || !token) return;
     let mounted = true;
     void loadPrivateMedia(sourceUri, token, api.origin).then(
       (uri) => { if (mounted) setResolved({ key: mediaKey, uri }); },
@@ -390,11 +390,9 @@ export function Picture({
     );
     return () => { mounted = false; };
   }, [sourceUri, token, mediaKey, api.origin]);
-  const displayUri = Platform.OS === "web"
-    ? sourceUri
-    : resolved?.key === mediaKey ? resolved.uri : null;
-  const failed = (Platform.OS === "web" && failedUri === sourceUri) ||
-    (Platform.OS !== "web" && resolved?.key === mediaKey && !resolved.uri);
+  const displayUri = resolved?.key === mediaKey ? resolved.uri : null;
+  const failed = failedUri === sourceUri ||
+    (resolved?.key === mediaKey && !resolved.uri);
   const shape = {
     width: "100%" as const,
     ...(aspectRatio ? { aspectRatio } : { height }),
@@ -406,7 +404,7 @@ export function Picture({
     <Image
       onError={() => setFailedUri(source.uri)}
       accessibilityLabel={label}
-      source={Platform.OS === "web" ? source : { uri: displayUri }}
+      source={{ uri: displayUri }}
       style={shape}
       resizeMode="cover"
     />

@@ -15,8 +15,8 @@ test("header badge fetches unread notices even without permission to send push",
 test("foreground push and opening notices refresh unread count",()=>{
   const push=read("src/push.ts");
   assert.match(push,/addNotificationReceivedListener/);
-  assert.match(push,/startsWith\("push\/summary"\)/);
-  assert.match(push,/PUSH_OPT_OUT_KEY/);
+  assert.match(push,/queryKey:\["push\/summary"\]/);
+  assert.match(push,/push_device_opt_out_v1\./);
   assert.match(push,/deactivate: async/);
   assert.match(push,/push\/devices","DELETE"/);
   const screen=read("src/screens/AccountScreens.tsx");

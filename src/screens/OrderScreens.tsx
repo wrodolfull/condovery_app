@@ -46,11 +46,12 @@ export function Checkout() {
   const market = useMarket();
   const { cart } = market;
   const shop = cart.shop;
-  // Cart data may have been saved before the seller closed their store.
+  // Cart data may have been saved before the seller closed their store or updated settings.
   const liveShop = useResource<{shop: typeof shop;products:Product[]}>(shop ? "shops/" + shop.id : null);
-  const shopClosed = shop?.is_open===false || liveShop.data?.shop?.is_open===false;
-  const recommendations = shop && !shopClosed && !cart.pending
-    ? recommendStoreProducts(liveShop.data?.products ?? [], shop.id, cart.items)
+  const activeShop = liveShop.data?.shop ?? shop;
+  const shopClosed = activeShop?.is_open===false;
+  const recommendations = activeShop && !shopClosed && !cart.pending
+    ? recommendStoreProducts(liveShop.data?.products ?? [], activeShop.id, cart.items)
     : [];
   const stockFor=(product:Product)=>{
     const fresh=liveShop.data?.products.find(p=>p.id===product.id);
@@ -59,7 +60,7 @@ export function Checkout() {
   // Retrying an uncertain POST is allowed even if the store has since closed.
   const blocked = !!shop && !cart.pending && (shopClosed || liveShop.loading || !!liveShop.error);
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">(
-      shop?.delivery_enabled ? "delivery" : "pickup",
+      activeShop?.delivery_enabled ? "delivery" : "pickup",
     ),
     [payment, setPayment] = useState<PaymentMethod | null>(null),
     [day, setDay] = useState(""),
@@ -74,18 +75,18 @@ export function Checkout() {
     } | null>(null);
   const checkoutInFlight = useRef(false);
   const actual =
-    shop?.delivery_enabled === false
+    activeShop?.delivery_enabled === false
       ? "pickup"
-      : shop?.pickup_enabled === false
+      : activeShop?.pickup_enabled === false
         ? "delivery"
         : fulfillment;
-  const accepted = allowedPaymentMethods(shop?.payment_methods);
-  const chosen = payment ?? accepted[0];
+  const accepted = allowedPaymentMethods(activeShop?.payment_methods);
+  const chosen = payment && accepted.includes(payment) ? payment : accepted[0];
   let subtotal = 0;
   try {
     subtotal = cart.items.reduce((n, i) => n + linePrice(i) * i.quantity, 0);
   } catch {}
-  const fee = actual === "delivery" ? (shop?.delivery_fee_cents ?? 0) : 0;
+  const fee = actual === "delivery" ? (activeShop?.delivery_fee_cents ?? 0) : 0;
   const payload = () => ({
     shop_id: shop!.id,
     items: cart.items.map((i) => ({
@@ -344,14 +345,14 @@ export function Checkout() {
             Como você quer receber?
           </T>
           <View style={{ flexDirection: "row", gap: 10 }}>
-            {shop.delivery_enabled && (
+            {activeShop?.delivery_enabled && (
               <Button
                 title="Entrega"
                 secondary={actual !== "delivery"}
                 onPress={() => setFulfillment("delivery")}
               />
             )}
-            {shop.pickup_enabled && (
+            {activeShop?.pickup_enabled && (
               <Button
                 title="Retirada"
                 secondary={actual !== "pickup"}
@@ -362,7 +363,7 @@ export function Checkout() {
           <T>
             {actual === "delivery"
               ? viewer?.tower + ", apto " + viewer?.apartment
-              : shop.pickup_instructions || "Combine a retirada com a loja."}
+              : activeShop?.pickup_instructions || "Combine a retirada com a loja."}
           </T>
           <Field
             label="Data preferida (opcional)"

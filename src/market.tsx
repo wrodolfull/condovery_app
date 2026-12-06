@@ -9,7 +9,7 @@ import { Alert } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { useAuth } from "./auth";
 import { useResource, type Resource } from "./hooks";
-import { loadCart, saveCart } from "./storage";
+import { loadCart, removeCart, saveCart } from "./storage";
 import {
   extrasTotal,
   selectedOptions,
@@ -99,7 +99,10 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     };
   }, [scope]);
   useEffect(() => {
-    if (scope && loadedScope===scope) void saveCart(scope, cart).catch(() => {});
+    if (scope && loadedScope===scope) {
+      if (!cart.items.length && !cart.pending) void removeCart(scope).catch(() => {});
+      else void saveCart(scope, cart).catch(() => {});
+    }
   }, [cart, scope, loadedScope]);
   const ensure = () => {
     if (cart.pending || checkoutLock.current)
@@ -188,17 +191,17 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
         },
         quantity: (key, qty) => {
           ensure();
-          setCart((c) => ({
-            ...c,
-            items: c.items.flatMap((i,index) => {
+          setCart((c) => {
+            const items = c.items.flatMap((i,index) => {
               if(i.key!==key)return [i];
               if(qty<=0)return [];
               const upper=maxLineQuantity(i.product.stock,c.items,i.product.id,index);
               // Preserve already stored quantities if stock changed since the item was added;
               // do not allow further increases beyond the currently known limit.
               return [{...i,quantity:Math.max(1,Math.min(qty,Math.max(i.quantity,upper)))}];
-            }),
-          }));
+            });
+            return items.length ? { ...c, items } : empty;
+          });
         },
         clear: () => setCart(empty),
         pending: async (value) => {
