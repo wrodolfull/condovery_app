@@ -10,6 +10,7 @@ export type Viewer = {
   apartment: string;
   towers: string[];
   condominium_name: string;
+  condominium_slug?: string;
   avatar_image: string | null;
   status: "approved" | "pending" | "suspended";
   role: "resident" | "admin";
