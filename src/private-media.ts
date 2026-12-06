@@ -8,6 +8,7 @@ const CACHE_BYTES = 10 * 1024 * 1024;
 const cache = new Map<string, { data: string; bytes: number }>();
 const pending = new Map<string, Promise<string>>();
 let cacheSize = 0;
+let cacheGeneration = 0;
 
 // Convert the fetched ArrayBuffer directly; avoid React Native Blob/FileReader
 // copies and the extra native-to-JS roundtrip warned about by Expo SDK 57.
@@ -54,6 +55,7 @@ export async function loadPrivateMedia(url: string, token: string, trustedOrigin
   }
   const existing = pending.get(key);
   if (existing) return existing;
+  const generation = cacheGeneration;
   const work = (async () => {
     const response = await fetch(url, {
       headers: { Authorization: "Bearer " + token, Accept: "image/webp,image/png,image/jpeg" },
@@ -70,7 +72,7 @@ export async function loadPrivateMedia(url: string, token: string, trustedOrigin
     if (buffer.byteLength > MAX_BYTES) throw new Error("Imagem muito grande.");
     const data = imageDataUri(buffer, mime);
     const bytes = data.length * 2;
-    if (bytes <= CACHE_BYTES) {
+    if (generation === cacheGeneration && bytes <= CACHE_BYTES) {
       cache.set(key, { data, bytes });
       cacheSize += bytes;
       while (cacheSize > CACHE_BYTES) {
@@ -89,6 +91,8 @@ export async function loadPrivateMedia(url: string, token: string, trustedOrigin
 }
 
 export function clearPrivateMediaCache() {
+  cacheGeneration++;
   cache.clear();
+  pending.clear();
   cacheSize = 0;
 }

@@ -11,7 +11,7 @@ import { secure } from "./storage";
 import { PushRegistrationGate } from "./domain/push-registration";
 import { useOpenNotification } from "./notifications";
 // AuthProvider creates a new API client for every new login session.
-const PUSH_OPT_OUT_KEY = "push_device_opt_out_v1";
+const optOutKeyFor = (userId: string) => "push_device_opt_out_v1." + userId;
 const registrationGates = new WeakMap<object, PushRegistrationGate>();
 function gateFor(api: object) {
   let gate = registrationGates.get(api);
@@ -28,13 +28,14 @@ export function usePush(listen = true) {
   const { viewer, api } = useAuth();
   const openNotification = useOpenNotification();
   const queryClient=useQueryClient();
+  const optOutKey = viewer?.id ? optOutKeyFor(viewer.id) : null;
   const refreshInbox=useCallback(()=>{
-    void queryClient.invalidateQueries({predicate:q=>typeof q.queryKey[2]==="string"&&q.queryKey[2].startsWith("push/summary")});
+    void queryClient.invalidateQueries({queryKey:["push/summary"]});
     void queryClient.invalidateQueries({predicate:q=>typeof q.queryKey[2]==="string"&&q.queryKey[2].startsWith("push/inbox")});
   },[queryClient]);
   const register = useCallback(
     (ask = false) => gateFor(api).run(async () => {
-      if (!ask && await secure.get(PUSH_OPT_OUT_KEY) === "1") return;
+      if (!ask && optOutKey && await secure.get(optOutKey) === "1") return;
       if (!compatible()) {
         if (ask)
           throw new Error(
@@ -86,7 +87,7 @@ export function usePush(listen = true) {
         project_id: projectId,
       });
     }, ask),
-    [api],
+    [api, optOutKey],
   );
   useEffect(() => {
     if (!listen || !viewer || !compatible()) return;
@@ -157,16 +158,16 @@ export function usePush(listen = true) {
         permission = await N.requestPermissionsAsync();
       if (!permission.granted)
         throw new Error("Notificações desativadas. Ative a permissão nas configurações do aparelho.");
-      const wasDisabled = await secure.get(PUSH_OPT_OUT_KEY) === "1";
-      await secure.remove(PUSH_OPT_OUT_KEY);
+      const wasDisabled = optOutKey ? await secure.get(optOutKey) === "1" : false;
+      if (optOutKey) await secure.remove(optOutKey);
       try {
         await register(true);
         const status = await api.request<{registered_devices:number}>("push/status");
         if (status.registered_devices < 1)
           throw new Error("Permissão concedida, mas o dispositivo não foi registrado para receber avisos.");
       } catch (error) {
-        if (wasDisabled) {
-          await secure.set(PUSH_OPT_OUT_KEY,"1");
+        if (wasDisabled && optOutKey) {
+          await secure.set(optOutKey,"1");
           await gateFor(api).run(()=>api.request("push/devices","DELETE").then(()=>{}),true).catch(()=>{});
         }
         throw error;
@@ -175,14 +176,14 @@ export function usePush(listen = true) {
     deactivate: async () => {
       // Persist opt-out before waiting for in-flight auto registrations.
       // Explicit unregistration wins against the foreground listener.
-      await secure.set(PUSH_OPT_OUT_KEY,"1");
+      if (optOutKey) await secure.set(optOutKey,"1");
       try {
         await gateFor(api).run(async () => {
           await api.request("push/devices","DELETE");
         },true);
         refreshInbox();
       } catch (error) {
-        await secure.remove(PUSH_OPT_OUT_KEY).catch(()=>{});
+        if (optOutKey) await secure.remove(optOutKey).catch(()=>{});
         throw error;
       }
     },

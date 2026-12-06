@@ -10,7 +10,7 @@ import { Button, T } from "./ui";
 import { colors } from "./theme";
 import { shouldShowPushOnboarding } from "./domain/push-permission";
 
-const STORAGE_KEY = "push_onboarding_choice_v2";
+const onboardingKeyFor = (userId: string) => "push_onboarding_choice_v2." + userId;
 
 /** First authenticated launch: a visible invitation followed by the native
  * system dialog on the user's tap. This does not depend on the old v1 flag,
@@ -23,13 +23,14 @@ export function PushOnboarding() {
   const [busy, setBusy] = useState(false);
   const [needsSettings, setNeedsSettings] = useState(false);
   const [error, setError] = useState("");
+  const userId = viewer?.id ?? null;
   useEffect(() => {
-    if (!viewer || Platform.OS === "web" ||
+    if (!userId || Platform.OS === "web" ||
         Constants.executionEnvironment === "storeClient" || !Device.isDevice)
       return;
     let active = true;
     void (async () => {
-      if (await secure.get(STORAGE_KEY) === "1" || !active) return;
+      if (await secure.get(onboardingKeyFor(userId)) === "1" || !active) return;
       const N = await import("expo-notifications");
       const permission = await N.getPermissionsAsync();
       if (active && shouldShowPushOnboarding(Platform.OS,Device.isDevice,
@@ -44,9 +45,9 @@ export function PushOnboarding() {
       }
     });
     return () => {active = false;};
-  }, [viewer?.id]);
+  }, [userId]);
   const dismiss = async () => {
-    await secure.set(STORAGE_KEY, "1").catch(() => {});
+    if (userId) await secure.set(onboardingKeyFor(userId), "1").catch(() => {});
     setVisible(false);
   };
   const activate = async () => {

@@ -16,7 +16,7 @@ import { sellerItemDetails, sellerOrderDetails } from "../domain/seller-orders";
 import { formatBRLInput, parseBRLInput } from "../domain/money-input";
 import {sellerDraftScope,parseSellerDraft,type ShopDraft} from "../domain/shop-draft";
 import {isCommercialProductCategory} from "../domain/category-purpose";
-import {loadSellerDraft,saveSellerDraft} from "../storage";
+import {loadSellerDraft,removeSellerDraft,saveSellerDraft} from "../storage";
 import { mergeLatestOrders, orderHistoryPath, type OrdersPage } from "../domain/order-pagination";
 import {sellerOrderSections,sellerOrderCounts,sellerOrdersInSection,sellerOrderSection,type SellerOrderSection} from "../domain/seller-order-sections";
 import {DailySalesChart} from "../components/DailySalesChart";
@@ -143,7 +143,7 @@ export default function SellerPanel() {
   };
   const clearShopDraft=async()=>{
     const scope=draftScopeRef.current;
-    if(scope)await saveSellerDraft(scope,null);
+    if(scope)await removeSellerDraft(scope);
     draftDirtyRef.current=false;setDraftDirty(false);
   };
   const reload=useCallback(async()=>{
@@ -513,10 +513,18 @@ export default function SellerPanel() {
             <View style={{flexDirection:"row",gap:12}}>
               <View style={{flex:1}}><Field label="Mínimo de escolhas" keyboardType="number-pad"
                 value={String(g.min_select??(g.required?1:0))}
-                onChangeText={v=>setProductForm(p=>p?{...p,option_groups:p.option_groups.map(x=>x.id===g.id?{...x,min_select:Number(v)}:x)}:p)}/></View>
+                onChangeText={v=>{
+                  const digits=v.replace(/\D/g,"");
+                  const parsed=digits?Math.min(99,Number(digits)):0;
+                  setProductForm(p=>p?{...p,option_groups:p.option_groups.map(x=>x.id===g.id?{...x,min_select:parsed}:x)}:p);
+                }}/></View>
               <View style={{flex:1}}><Field label="Máximo de escolhas" keyboardType="number-pad"
                 value={String(g.max_select??selectionBounds(g).max)}
-                onChangeText={v=>setProductForm(p=>p?{...p,option_groups:p.option_groups.map(x=>x.id===g.id?{...x,max_select:Number(v)}:x)}:p)}/></View>
+                onChangeText={v=>{
+                  const digits=v.replace(/\D/g,"");
+                  const parsed=digits?Math.min(99,Number(digits)):undefined;
+                  setProductForm(p=>p?{...p,option_groups:p.option_groups.map(x=>x.id===g.id?{...x,max_select:parsed}:x)}:p);
+                }}/></View>
             </View>
           </>}
           {g.options.map((o,oi)=><View key={o.id} style={{gap:8}}>

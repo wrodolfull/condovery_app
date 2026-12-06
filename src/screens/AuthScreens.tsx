@@ -142,12 +142,17 @@ export function Register() {
     ),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [nameEdited, setNameEdited] = useState(false);
   // Google can return while the registration screen is already mounted.
   const verifiedEmail = auth.googleSignup?.email ?? form.email;
-  const suggestedName = form.name || auth.googleSignup?.name || "";
-  const set = (key: keyof typeof form, value: string) =>
+  const suggestedName = nameEdited
+    ? form.name
+    : form.name || auth.googleSignup?.name || "";
+  const set = (key: keyof typeof form, value: string) => {
+    if (key === "name") setNameEdited(true);
     setForm((v) => ({ ...v, [key]: value }));
+  };
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -350,7 +355,11 @@ export function Register() {
                 void run(async () => {
                   if (auth.googleSignup) {
                     await auth.finishSignup({
-                      ...form, email: verifiedEmail, name: suggestedName,
+                      invite: form.invite.trim(),
+                      name: suggestedName.trim(),
+                      phone: form.phone.trim(),
+                      tower: form.tower.trim(),
+                      apartment: form.apartment.trim(),
                     });
                     return;
                   }
