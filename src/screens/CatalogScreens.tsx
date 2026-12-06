@@ -832,7 +832,7 @@ export function ShopDetail() {
   const [sharing,setSharing]=useState(false);
   const [savingShop,setSavingShop]=useState(false);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { api } = useAuth();
+  const { api, viewer } = useAuth();
   const resource = useResource<{ shop: Shop; products: Product[] }>(
     "shops/" + id,
   );
@@ -1159,7 +1159,7 @@ export function ShopDetail() {
         </>
       )}
       {!!shop&&<ShopShareSheet visible={sharing} onClose={()=>setSharing(false)}
-        shopName={shop.name} url={api.web("/loja/"+shop.slug)}/>}
+        shopName={shop.name} url={api.web(viewer?.condominium_slug?"/"+encodeURIComponent(viewer.condominium_slug)+"/loja/"+encodeURIComponent(shop.slug):"/loja/"+encodeURIComponent(shop.slug))}/>}
     </Screen>
   );
 }

@@ -87,12 +87,16 @@ function Navigator() {
     if (!incoming) return;
     try {
       const u = new URL(incoming);
-      if (
-        u.protocol === "condovery:" &&
-        u.hostname === "loja" &&
-        /^\/[a-z0-9-]+$/.test(u.pathname)
-      )
-        shop.current = u.pathname.slice(1);
+      if (u.protocol === "condovery:") {
+        if (u.hostname === "loja" && /^\/[a-z0-9-]+$/i.test(u.pathname)) {
+          shop.current = u.pathname.slice(1);
+        } else if (
+          /^[a-z0-9-]+$/i.test(u.hostname) &&
+          /^\/loja\/[a-z0-9-]+$/i.test(u.pathname)
+        ) {
+          shop.current = u.pathname.slice("/loja/".length);
+        }
+      }
     } catch {}
   }, [incoming]);
   useEffect(() => {
