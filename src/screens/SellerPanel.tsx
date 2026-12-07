@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, Pressable, ScrollView, Switch, View } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Eye, Share2 } from "lucide-react-native";
 import { useAuth } from "../auth";
 import { useMarket } from "../market";
 import { useResource } from "../hooks";
 import { Button, Card, Empty, ErrorBox, Field, Picture, Screen, T } from "../ui";
 import { SkeletonInsights, SkeletonOrderList, SkeletonSellerPanel } from "../components/LoadingSkeletons";
+import { ShopShareSheet } from "../components/ShopShareSheet";
 import { money, colors } from "../theme";
 import { uploadPicture } from "../upload";
 import { allowedPaymentMethods, PAYMENT_LABELS, type PaymentMethod } from "../domain/payment-methods";
@@ -23,7 +25,7 @@ import {DailySalesChart} from "../components/DailySalesChart";
 import type {DailySale} from "../domain/seller-insights";
 
 type Shop = {
-  id:string; name:string; status:string; description:string; whatsapp:string;
+  id:string; slug:string; name:string; status:string; description:string; whatsapp:string;
   logo_image:string|null; cover_image:string|null; is_open:boolean;
   delivery_enabled:boolean; pickup_enabled:boolean; delivery_fee_cents:number;
   lead_time:string; pickup_instructions:string; payment_methods:PaymentMethod[];
@@ -71,14 +73,17 @@ function SellerReviewRows({reviews,busy,onModerate,focusReviewId}:{reviews:Revie
 
 export default function SellerPanel() {
   const {api,viewer}=useAuth();
-  const {tab:requestedTab,order_id:focusedOrderId,review_id:focusedReviewId}=
-    useLocalSearchParams<{tab?:string;order_id?:string;review_id?:string}>();
+  const {tab:requestedTab,order_id:focusedOrderId,review_id:focusedReviewId,product_id:requestedProductId,action:requestedAction}=
+    useLocalSearchParams<{tab?:string;order_id?:string;review_id?:string;product_id?:string;action?:string}>();
   const ownerId=viewer?.id??'';
   const condominiumId=viewer?.condominium_id??'';
   const market=useMarket();
-  // The route keys the panel by its notification target so a new tap
+  // The route keys the panel by its notification or inline-edit target so a new tap
   // initializes the requested tab without an effect-driven state reset.
-  const [tab,setTab]=useState<Tab>(requestedTab==="Avaliações"?"Avaliações":"Pedidos");
+  const initialTab:Tab=tabs.includes(requestedTab as Tab)?(requestedTab as Tab):"Pedidos";
+  const [tab,setTab]=useState<Tab>(initialTab);
+  const [sharing,setSharing]=useState(false);
+  const handledProductTarget=useRef(false);
   // The referenced order might be older than the first paginated seller page.
   // The server authorizes access only to this shop's owner or the buyer.
   const focusedOrder=useResource<{order:Order}>(
@@ -170,10 +175,33 @@ export default function SellerPanel() {
         void saveSellerDraft(scope,next);
       }
       const home=await api.request<{categories:Category[]}>("home");
-      if(revision===reloadRevision.current)setCategories(home.categories);
+      if(revision!==reloadRevision.current)return;
+      setCategories(home.categories);
+      if(!handledProductTarget.current && result.shop){
+        const commercial=home.categories.filter(category=>isCommercialProductCategory(category.name));
+        if(requestedProductId){
+          const target=result.products.find(p=>p.id===requestedProductId);
+          if(target){
+            handledProductTarget.current=true;
+            setOptionPriceDrafts(Object.fromEntries((target.option_groups??[]).flatMap(group=>
+              group.options.map(option=>[option.id,formatBRLInput(option.price_cents)]))));
+            setProductForm({id:target.id,name:target.name,description:target.description,
+              category_id:commercial.some(category=>category.id===target.category_id)?target.category_id:"",
+              price:formatBRLInput(target.price_cents),
+              promo:target.promo_price_cents==null?"":formatBRLInput(target.promo_price_cents),
+              stock:target.stock==null?"":String(target.stock),image_url:target.image_url??"",
+              visibility:target.visibility,lead_time:target.lead_time??"",option_groups:target.option_groups??[]});
+          }
+        }else if(requestedAction==="new_product"){
+          handledProductTarget.current=true;
+          setOptionPriceDrafts({});
+          setProductForm({id:"",name:"",description:"",category_id:commercial[0]?.id??"",
+            price:"",promo:"",stock:"",image_url:"",visibility:"available",lead_time:"",option_groups:[]});
+        }
+      }
     }catch(e){if(revision===reloadRevision.current)setError((e as Error).message);}
     finally{if(revision===reloadRevision.current)setLoading(false);}
-  },[api,ownerId,condominiumId]);
+  },[api,ownerId,condominiumId,requestedProductId,requestedAction]);
   useFocusEffect(useCallback(()=>{void reload();},[reload]));
   // The seller sees fresh orders while this tab is active, without losing
   // historical pages they explicitly loaded. Cursor remains anchored to the
@@ -343,13 +371,42 @@ export default function SellerPanel() {
       <View style={line}>
         <T bold style={{fontSize:19}}>{shop.name}</T>
         <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}>
-          <T bold>Loja aberta</T>
+          <T bold style={{color:shop.is_open?"#166D4A":colors.muted}}>
+            {shop.is_open?"Loja aberta":"Loja fechada"}
+          </T>
           <Switch value={shop.is_open} disabled={busy||shop.status!=="approved"}
+            accessibilityLabel={shop.is_open?"Fechar loja":"Abrir loja"}
             onValueChange={is_open=>void run(async()=>{
               await api.request("shops/mine/status","PATCH",{is_open});
               await market.home.reload();
             })}/>
         </View>
+        {shop.status==="approved"&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:8,paddingTop:2}}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={()=>router.push({pathname:"/loja/[id]",params:{id:shop.id}})}
+            style={{
+              flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,
+              minHeight:36,borderWidth:1,borderColor:colors.line,borderRadius:99,
+              backgroundColor:"#FFFCF8",paddingVertical:7,paddingHorizontal:12,
+            }}
+          >
+            <Eye size={15} color={colors.ink}/>
+            <T bold style={{fontSize:12}}>Ver minha loja</T>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={()=>setSharing(true)}
+            style={{
+              flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,
+              minHeight:36,borderWidth:1,borderColor:"#EAD7BF",borderRadius:99,
+              backgroundColor:"#FFF6DF",paddingVertical:7,paddingHorizontal:12,
+            }}
+          >
+            <Share2 size={15} color="#5D4325"/>
+            <T bold style={{fontSize:12,color:"#5D4325"}}>Compartilhar loja</T>
+          </Pressable>
+        </View>}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>
         {tabs.map(t=><Pressable key={t} onPress={()=>{setTab(t);setError("");setSuccess("");setProductForm(null);}}
@@ -690,5 +747,7 @@ export default function SellerPanel() {
         })}
       </View>):<Empty title="Nenhuma feira disponível" body="Quando houver uma feira aberta, ela aparecerá aqui."/>)}
     </>}
+    {!!shop&&<ShopShareSheet visible={sharing} onClose={()=>setSharing(false)}
+      shopName={shop.name} url={api.web(viewer?.condominium_slug?"/"+encodeURIComponent(viewer.condominium_slug)+"/loja/"+encodeURIComponent(shop.slug):"/loja/"+encodeURIComponent(shop.slug))}/>}
   </Screen>;
 }

@@ -31,6 +31,7 @@ import {
   Clock3,
   Share2,
   Heart,
+  Pencil,
   Store,
   Truck,
   Plus,
@@ -870,28 +871,60 @@ export function ShopDetail() {
       {shop && (
         <>
           <View style={{opacity:shop.is_open?1:0.48}}>
-            <Picture
-              path={shop.cover_image}
-              label={"Capa " + shop.name}
-              height={175}
-              radius={22}
-              fallback={
-                <LinearGradient
-                  colors={["#FBE248", "#FFE9AC"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0.6 }}
+            <View style={{position:"relative"}}>
+              <Picture
+                path={shop.cover_image}
+                label={"Capa " + shop.name}
+                height={175}
+                radius={22}
+                fallback={
+                  <LinearGradient
+                    colors={["#FBE248", "#FFE9AC"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0.6 }}
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Store size={62} color="#AB8538" />
+                  </LinearGradient>
+                }
+              />
+              {shop.is_owner && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar capa da loja"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/vendedor",
+                      params: { tab: "Minha loja" },
+                    })
+                  }
                   style={{
-                    flex: 1,
+                    position: "absolute",
+                    right: 10,
+                    bottom: 10,
+                    flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: "center",
+                    gap: 5,
+                    paddingVertical: 6,
+                    paddingHorizontal: 10,
+                    borderRadius: 99,
+                    backgroundColor: "rgba(255,253,250,.9)",
+                    borderWidth: 1,
+                    borderColor: "rgba(43,30,10,.12)",
                   }}
                 >
-                  <Store size={62} color="#AB8538" />
-                </LinearGradient>
-              }
-            />
+                  <Pencil size={12} color={colors.ink} />
+                  <T bold style={{ fontSize: 11 }}>Capa</T>
+                </Pressable>
+              )}
+            </View>
             <View
               style={{
+                position: "relative",
                 marginTop: -43,
                 marginLeft: 17,
                 marginBottom: 10,
@@ -905,6 +938,34 @@ export function ShopDetail() {
               }}
             >
               <ShopLogo shop={shop} size={80} />
+              {shop.is_owner && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar logo da loja"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/vendedor",
+                      params: { tab: "Minha loja" },
+                    })
+                  }
+                  style={{
+                    position: "absolute",
+                    right: -4,
+                    bottom: -4,
+                    width: 26,
+                    height: 26,
+                    borderRadius: 99,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: "rgba(255,253,250,.95)",
+                    borderWidth: 1,
+                    borderColor: "rgba(43,30,10,.14)",
+                    boxShadow: "0 2px 8px rgba(43,30,10,.14)",
+                  }}
+                >
+                  <Pencil size={12} color={colors.ink} />
+                </Pressable>
+              )}
             </View>
           </View>
           <View style={{ gap: 18 }}>
@@ -979,20 +1040,49 @@ export function ShopDetail() {
                 <Heart size={17} color={saved?"#D8553C":colors.ink} fill={saved?"#D8553C":"none"}/>
                 <T bold style={{fontSize:12}}>{saved?"Loja salva":"Salvar loja"}</T>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push({
-                    pathname: "/denunciar",
-                    params: { tipo: "shop", id: shop.id },
-                  })
-                }
-                style={{ paddingVertical: 8 }}
-              >
-                <T style={{ fontSize: 11, color: colors.muted }}>
-                  Denunciar loja
-                </T>
-              </Pressable>
+              {shop.is_owner ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar dados da loja"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/vendedor",
+                      params: { tab: "Minha loja" },
+                    })
+                  }
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    minHeight: 39,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    backgroundColor: "#FFFCF8",
+                    borderRadius: 99,
+                    paddingVertical: 9,
+                    paddingHorizontal: 13,
+                  }}
+                >
+                  <Pencil size={14} color={colors.ink} />
+                  <T bold style={{ fontSize: 12 }}>Editar loja</T>
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/denunciar",
+                      params: { tipo: "shop", id: shop.id },
+                    })
+                  }
+                  style={{ paddingVertical: 8 }}
+                >
+                  <T style={{ fontSize: 11, color: colors.muted }}>
+                    Denunciar loja
+                  </T>
+                </Pressable>
+              )}
             </View>
           </View>
           <View
@@ -1068,17 +1158,26 @@ export function ShopDetail() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false}
               style={{marginHorizontal:-15}} contentContainerStyle={{gap:13,paddingHorizontal:15,paddingBottom:8}}>
               {offers.map(p=><View key={p.id} style={{width:174}}>
-                <ProductCard product={{...p,shop_name:shop.name,is_open:shop.is_open}} width={174}/>
+                <ProductCard
+                  product={{...p,shop_name:shop.name,is_open:shop.is_open}}
+                  width={174}
+                  onEdit={shop.is_owner ? (item) => router.push({ pathname: "/vendedor", params: { tab: "Produtos", product_id: item.id } }) : undefined}
+                />
               </View>)}
             </ScrollView>
           </View>}
-          <Section title="Produtos da loja" />
+          <Section
+            title="Produtos da loja"
+            action={shop.is_owner ? "Novo produto" : undefined}
+            onAction={shop.is_owner ? () => router.push({ pathname: "/vendedor", params: { tab: "Produtos", action: "new_product" } }) : undefined}
+          />
           <ProductGrid
             products={(resource.data?.products ?? []).map((p) => ({
               ...p,
               shop_name: shop.name,
               is_open: shop.is_open,
             }))}
+            onEditProduct={shop.is_owner ? (item) => router.push({ pathname: "/vendedor", params: { tab: "Produtos", product_id: item.id } }) : undefined}
           />
           {!resource.data?.products.length && (
             <Empty

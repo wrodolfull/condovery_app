@@ -24,6 +24,7 @@ export type Shop = {
   cover_image: string | null;
   logo_image: string | null;
   is_open: boolean;
+  is_owner?: boolean;
   delivery_enabled: boolean;
   pickup_enabled: boolean;
   delivery_fee_cents: number;
