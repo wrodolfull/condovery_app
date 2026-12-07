@@ -29,6 +29,7 @@ import {
   ChevronRight,
   Heart,
   Minus,
+  Pencil,
   ShoppingBasket,
   Search,
   X,
@@ -434,9 +435,11 @@ export function Picture({
 export function ProductCard({
   product: p,
   width,
+  onEdit,
 }: {
   product: Product;
   width?: number | "100%";
+  onEdit?: (p: Product) => void;
 }) {
   const market = useMarket();
   const fav = market.favorites.data?.ids.includes(p.id);
@@ -574,37 +577,67 @@ export function ProductCard({
           </T>
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          fav ? "Remover dos favoritos" : "Salvar nos favoritos"
-        }
-        accessibilityState={{ selected: !!fav, disabled: closed }}
-        disabled={closed}
-        onPress={() => market.toggleFavorite(p.id).catch(alertError)}
-        style={{
-          position: "absolute",
-          right: 10,
-          top: 10,
-          borderRadius: 99,
-          width: 35,
-          height: 35,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "rgba(255,255,255,.95)",
-          boxShadow: "0 2px 11px rgba(43,30,10,.13)",
-        }}
-      >
-        <Heart
-          size={18}
-          fill={fav ? "#ED6043" : "none"}
-          color={fav ? "#ED6043" : "#585650"}
-        />
-      </Pressable>
+      {onEdit ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={"Editar " + p.name}
+          onPress={() => onEdit(p)}
+          style={{
+            position: "absolute",
+            right: 10,
+            top: 10,
+            borderRadius: 99,
+            width: 34,
+            height: 34,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(255,255,255,.94)",
+            borderWidth: 1,
+            borderColor: "rgba(43,30,10,.12)",
+            boxShadow: "0 2px 11px rgba(43,30,10,.13)",
+          }}
+        >
+          <Pencil size={15} color={colors.ink} />
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            fav ? "Remover dos favoritos" : "Salvar nos favoritos"
+          }
+          accessibilityState={{ selected: !!fav, disabled: closed }}
+          disabled={closed}
+          onPress={() => market.toggleFavorite(p.id).catch(alertError)}
+          style={{
+            position: "absolute",
+            right: 10,
+            top: 10,
+            borderRadius: 99,
+            width: 35,
+            height: 35,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(255,255,255,.95)",
+            boxShadow: "0 2px 11px rgba(43,30,10,.13)",
+          }}
+        >
+          <Heart
+            size={18}
+            fill={fav ? "#ED6043" : "none"}
+            color={fav ? "#ED6043" : "#585650"}
+          />
+        </Pressable>
+      )}
     </View>
   );
 }
-export function ProductGrid({ products }: { products: Product[] }) {
+export function ProductGrid({
+  products,
+  onEditProduct,
+}: {
+  products: Product[];
+  onEditProduct?: (p: Product) => void;
+}) {
   // Use explicit two-item rows, not flexWrap with measured pixel widths.
   // Yoga can round two half-width cards + gap over the available space on
   // Android and unexpectedly wrap every second card onto a new line.
@@ -621,7 +654,7 @@ export function ProductGrid({ products }: { products: Product[] }) {
         >
           {items.map((p) => (
             <View key={p.id} style={{ flex: 1, minWidth: 0 }}>
-              <ProductCard product={p} width="100%" />
+              <ProductCard product={p} width="100%" onEdit={onEditProduct} />
             </View>
           ))}
           {items.length === 1 && <View style={{ flex: 1, minWidth: 0 }} />}
