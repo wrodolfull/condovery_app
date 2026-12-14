@@ -313,8 +313,12 @@ export function Home() {
 }
 function WeeklyOffers() {
   const { width } = useWindowDimensions();
+  const openOffers = () => router.push("/ofertas");
   return (
-    <View
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Ofertas da semana. Conferir agora"
+      onPress={openOffers}
       style={{
         backgroundColor: "#FFE4D2",
         borderWidth: 1,
@@ -354,7 +358,7 @@ function WeeklyOffers() {
         </T>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.navigate("/explorar")}
+          onPress={openOffers}
           style={{
             backgroundColor: "#2B241F",
             borderRadius: 999,
@@ -385,7 +389,7 @@ function WeeklyOffers() {
         }}
         resizeMode="contain"
       />
-    </View>
+    </Pressable>
   );
 }
 function Track({ title, products, showAction = true }: {
@@ -536,9 +540,15 @@ function Categories({
     </ScrollView>
   );
 }
-function useCatalog(query: string, category: string, enabled = true) {
-  const { api } = useAuth();
+function useCatalog(
+  query: string,
+  category: string,
+  enabled = true,
+  promoOnly = false,
+) {
+  const { api, viewer } = useAuth();
   const [pagination, setPagination] = useState({ filter: "", page: 0 });
+  const [reloadTick, setReloadTick] = useState(0);
   const [result, setResult] = useState<{ filter: string; products: Product[] }>(
     { filter: "", products: [] },
   );
@@ -548,7 +558,14 @@ function useCatalog(query: string, category: string, enabled = true) {
     error: "",
     hasMore: false,
   });
-  const filter = query + "|" + category;
+  const filter =
+    (viewer?.condominium_id ?? "") +
+    "|" +
+    query +
+    "|" +
+    category +
+    "|" +
+    (promoOnly ? "1" : "0");
   const page = pagination.filter === filter ? pagination.page : 0;
   useEffect(() => {
     if (!enabled) return;
@@ -565,6 +582,7 @@ function useCatalog(query: string, category: string, enabled = true) {
         limit: "24",
         search: query,
         ...(category ? { category } : {}),
+        ...(promoOnly ? { promo: "1" } : {}),
       });
       api
         .request<{ products: Product[]; hasMore: boolean }>("catalog?" + params)
@@ -593,17 +611,21 @@ function useCatalog(query: string, category: string, enabled = true) {
               hasMore: false,
             });
         });
-    }, 300);
+    }, query ? 300 : 80);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [api, query, category, filter, page, enabled]);
+  }, [api, query, category, promoOnly, filter, page, enabled, reloadTick]);
   return {
     products: result.filter === filter ? result.products : [],
     loading: enabled && (request.filter !== filter || request.loading),
     error: request.filter === filter ? request.error : "",
     hasMore: request.filter === filter && request.hasMore,
+    retry: () => {
+      setPagination({ filter, page: 0 });
+      setReloadTick((n) => n + 1);
+    },
     next: () => {
       if (request.filter !== filter || request.loading || !request.hasMore) return;
       // Lock synchronously: two rapid taps must not skip an API page.
@@ -826,6 +848,68 @@ export function Favorites() {
           <ProductCard product={item} width={productWidth} />
         )}
       />
+    </Screen>
+  );
+}
+export function Offers() {
+  const { viewer } = useAuth();
+  const catalog = useCatalog("", "", viewer?.status === "approved", true);
+  const products = catalog.products.filter(
+    (p) =>
+      p.promo_price_cents != null &&
+      p.promo_price_cents > 0 &&
+      p.promo_price_cents < p.price_cents,
+  );
+  return (
+    <Screen
+      title="Ofertas da semana"
+      back
+      backLabel="Voltar ao início"
+      refreshControl={
+        <RefreshControl
+          refreshing={catalog.loading && products.length > 0}
+          onRefresh={catalog.retry}
+        />
+      }
+    >
+      <View style={{ gap: 6 }}>
+        <T heading style={{ fontSize: 28 }}>
+          Ofertas da semana
+        </T>
+        <T style={{ color: colors.muted }}>
+          Produtos com preço promocional nas lojas do seu condomínio.
+        </T>
+      </View>
+      <ErrorBox message={catalog.error} retry={catalog.retry} />
+      {catalog.loading && !products.length ? (
+        <SkeletonProductGrid rows={3} />
+      ) : products.length ? (
+        <>
+          <ProductGrid products={products} />
+          {catalog.hasMore && (
+            <Button
+              title={catalog.loading ? "Carregando..." : "Mostrar mais ofertas"}
+              secondary
+              disabled={catalog.loading}
+              onPress={catalog.next}
+            />
+          )}
+        </>
+      ) : (
+        !catalog.error && (
+          <View style={{ gap: 14 }}>
+            <Empty
+              title="Nenhuma oferta ativa no momento"
+              body="Quando os vizinhos colocarem produtos com preço promocional, eles aparecerão aqui."
+            />
+            <Button
+              title="Explorar todos os produtos"
+              secondary
+              onPress={() => router.navigate("/explorar")}
+            />
+          </View>
+        )
+      )}
     </Screen>
   );
 }
