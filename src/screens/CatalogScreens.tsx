@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  Alert,
   FlatList,
   Image,
   Pressable,
@@ -916,6 +917,7 @@ export function Offers() {
 export function ShopDetail() {
   const [sharing,setSharing]=useState(false);
   const [savingShop,setSavingShop]=useState(false);
+  const [togglingPublic,setTogglingPublic]=useState(false);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api, viewer } = useAuth();
   const resource = useResource<{ shop: Shop; products: Product[] }>(
@@ -944,6 +946,20 @@ export function ShopDetail() {
       await api.request(saved ? "favorite-shops/"+shop.id : "favorite-shops",saved ? "DELETE":"POST",saved?undefined:{shop_id:shop.id});
       await savedShops.reload();
     }catch(e){alertError(e);}finally{setSavingShop(false);}
+  };
+  const toggleShopPublic = async (is_public: boolean) => {
+    if(!shop||!shop.is_owner||togglingPublic)return;
+    setTogglingPublic(true);
+    try{
+      await api.request("shops/mine/status","PATCH",{is_public});
+      await resource.reload();
+      Alert.alert(
+        is_public ? "Loja pública ativada" : "Loja privada",
+        is_public
+          ? "Qualquer pessoa com o link pode visualizar seus itens, mas somente moradores do condomínio podem comprar."
+          : "Somente moradores do condomínio podem visualizar e comprar.",
+      );
+    }catch(e){alertError(e);}finally{setTogglingPublic(false);}
   };
   return (
     <Screen title="Loja" back backLabel="Voltar às lojas">
@@ -1342,7 +1358,12 @@ export function ShopDetail() {
         </>
       )}
       {!!shop&&<ShopShareSheet visible={sharing} onClose={()=>setSharing(false)}
-        shopName={shop.name} url={api.web(viewer?.condominium_slug?"/"+encodeURIComponent(viewer.condominium_slug)+"/loja/"+encodeURIComponent(shop.slug):"/loja/"+encodeURIComponent(shop.slug))}/>}
+        shopName={shop.name}
+        url={api.web(viewer?.condominium_slug?"/"+encodeURIComponent(viewer.condominium_slug)+"/loja/"+encodeURIComponent(shop.slug):"/loja/"+encodeURIComponent(shop.slug))}
+        isOwner={Boolean(shop.is_owner)}
+        isPublic={Boolean(shop.is_public)}
+        publicBusy={togglingPublic}
+        onTogglePublic={(next)=>void toggleShopPublic(next)}/>}
     </Screen>
   );
 }

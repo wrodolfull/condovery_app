@@ -1,12 +1,30 @@
 import React from "react";
-import { Linking, Modal, Pressable, ScrollView, Share, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, Share, Switch, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Camera, Link2, Mail, MessageCircle, MoreHorizontal, Send, X } from "lucide-react-native";
+import { Camera, Globe, Link2, Lock, Mail, MessageCircle, MoreHorizontal, Send, X } from "lucide-react-native";
 import { colors } from "../theme";
 import { T, alertError } from "../ui";
 
-type Props = { visible: boolean; onClose: () => void; shopName: string; url: string };
-export function ShopShareSheet({ visible, onClose, shopName, url }: Props) {
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  shopName: string;
+  url: string;
+  isOwner?: boolean;
+  isPublic?: boolean;
+  publicBusy?: boolean;
+  onTogglePublic?: (next: boolean) => void;
+};
+export function ShopShareSheet({
+  visible,
+  onClose,
+  shopName,
+  url,
+  isOwner,
+  isPublic,
+  publicBusy,
+  onTogglePublic,
+}: Props) {
   const message = "Conheça " + shopName + " no Elevadoor! " + url;
   const nativeShare = () => Share.share({ title: shopName, message, url }).then(onClose).catch(alertError);
   const launch = (link:string) => {
@@ -47,7 +65,34 @@ export function ShopShareSheet({ visible, onClose, shopName, url }: Props) {
             <X color={colors.muted} size={22}/>
           </Pressable>
         </View>
-        <T numberOfLines={1} style={{color:colors.muted,marginBottom:24}}>{shopName}</T>
+        <T numberOfLines={1} style={{color:colors.muted,marginBottom:16}}>{shopName}</T>
+        {isOwner && onTogglePublic && (
+          <View style={{
+            backgroundColor:isPublic?"#EFF9F3":"#FAF6EE",
+            borderColor:isPublic?"#C5E7D4":"#E9E0D0",
+            borderWidth:1,borderRadius:16,padding:13,marginBottom:20,gap:6,
+          }}>
+            <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:10}}>
+              <View style={{flexDirection:"row",alignItems:"center",gap:7,flex:1}}>
+                {isPublic ? <Globe size={16} color="#166D4A"/> : <Lock size={16} color={colors.ink}/>}
+                <T bold style={{fontSize:13,color:isPublic?"#166D4A":colors.ink}}>
+                  {isPublic ? "Loja pública" : "Loja privada"}
+                </T>
+              </View>
+              <Switch
+                value={!!isPublic}
+                disabled={publicBusy}
+                accessibilityLabel={isPublic?"Tornar loja privada":"Tornar loja pública"}
+                onValueChange={onTogglePublic}
+              />
+            </View>
+            <T style={{fontSize:12,color:colors.muted,lineHeight:17}}>
+              {isPublic
+                ? "Qualquer pessoa com o link pode visualizar seus itens, mas somente moradores do condomínio podem comprar."
+                : "Somente moradores do condomínio podem acessar este link e comprar."}
+            </T>
+          </View>
+        )}
         <ScrollView>
           <View style={{flexDirection:"row",flexWrap:"wrap",rowGap:26}}>
             {options.map(o=><Pressable key={o.name} onPress={o.action} accessibilityRole="button"

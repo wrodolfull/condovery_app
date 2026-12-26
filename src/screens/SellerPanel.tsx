@@ -26,19 +26,19 @@ import type {DailySale} from "../domain/seller-insights";
 
 type Shop = {
   id:string; slug:string; name:string; status:string; description:string; whatsapp:string;
-  logo_image:string|null; cover_image:string|null; is_open:boolean;
+  logo_image:string|null; cover_image:string|null; is_open:boolean; is_public?:boolean;
   delivery_enabled:boolean; pickup_enabled:boolean; delivery_fee_cents:number;
   lead_time:string; pickup_instructions:string; payment_methods:PaymentMethod[];
 };
 type ShopForm=ShopDraft;
 const defaultShop:ShopForm = {
-  name:"",description:"",whatsapp:"",logo_image:"",cover_image:"",is_open:true,
+  name:"",description:"",whatsapp:"",logo_image:"",cover_image:"",is_open:true,is_public:false,
   delivery_enabled:true,pickup_enabled:true,delivery_fee_cents:"0",
   lead_time:"",pickup_instructions:"",payment_methods:["pix","credit_card","debit_card","cash"],
 };
 function fromShop(s:Shop):ShopForm {
   return {name:s.name,description:s.description,whatsapp:s.whatsapp,
-    logo_image:s.logo_image??"",cover_image:s.cover_image??"",is_open:s.is_open,
+    logo_image:s.logo_image??"",cover_image:s.cover_image??"",is_open:s.is_open,is_public:Boolean(s.is_public),
     delivery_enabled:s.delivery_enabled,pickup_enabled:s.pickup_enabled,
     delivery_fee_cents:((s.delivery_fee_cents??0)/100).toFixed(2).replace(".",","),lead_time:s.lead_time??"",
     pickup_instructions:s.pickup_instructions??"",
@@ -660,6 +660,24 @@ export default function SellerPanel() {
         <Button title="Trocar logo" secondary busy={busy} onPress={()=>void uploadEditorImage("logo_image")}/>
         <T bold>Capa</T><Picture path={form.cover_image} label="Capa da loja" height={160}/>
         <Button title="Trocar capa" secondary busy={busy} onPress={()=>void uploadEditorImage("cover_image")}/>
+        <View style={{
+          backgroundColor:form.is_public?"#EFF9F3":"#FFFAF0",
+          borderColor:form.is_public?"#C5E7D4":"#EAD7BF",
+          borderWidth:1,borderRadius:14,padding:13,gap:6,
+        }}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",gap:10}}>
+            <T bold style={{flex:1}}>Loja pública</T>
+            <Switch value={form.is_public} onValueChange={v=>{
+              updateForm("is_public",v);
+              setSuccess(v
+                ?"Loja pública selecionada: qualquer pessoa com o link poderá visualizar seus itens, mas somente moradores do condomínio podem comprar. Salve para aplicar."
+                :"Loja privada selecionada: somente moradores do condomínio poderão visualizar e comprar. Salve para aplicar.");
+            }}/>
+          </View>
+          <T style={{fontSize:12,color:colors.muted,lineHeight:17}}>
+            Quando ativada, qualquer pessoa com o link pode visualizar sua loja e produtos, mas somente moradores do condomínio podem comprar.
+          </T>
+        </View>
         {(["delivery_enabled","pickup_enabled"] as const).map(key=>
           <View key={key} style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <T bold>{key==="delivery_enabled"?"Aceita entregas":"Aceita retirada"}</T>
@@ -748,6 +766,16 @@ export default function SellerPanel() {
       </View>):<Empty title="Nenhuma feira disponível" body="Quando houver uma feira aberta, ela aparecerá aqui."/>)}
     </>}
     {!!shop&&<ShopShareSheet visible={sharing} onClose={()=>setSharing(false)}
-      shopName={shop.name} url={api.web(viewer?.condominium_slug?"/"+encodeURIComponent(viewer.condominium_slug)+"/loja/"+encodeURIComponent(shop.slug):"/loja/"+encodeURIComponent(shop.slug))}/>}
+      shopName={shop.name}
+      url={api.web(viewer?.condominium_slug?"/"+encodeURIComponent(viewer.condominium_slug)+"/loja/"+encodeURIComponent(shop.slug):"/loja/"+encodeURIComponent(shop.slug))}
+      isOwner={shop.status==="approved"}
+      isPublic={Boolean(shop.is_public)}
+      publicBusy={busy}
+      onTogglePublic={is_public=>void run(async()=>{
+        await api.request("shops/mine/status","PATCH",{is_public});
+        setSuccess(is_public
+          ?"Loja pública ativada: qualquer pessoa com o link pode visualizar seus itens, mas somente moradores do condomínio podem comprar."
+          :"Loja privada: somente moradores do condomínio podem visualizar e comprar.");
+      })}/>}
   </Screen>;
 }
